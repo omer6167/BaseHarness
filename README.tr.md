@@ -1,10 +1,8 @@
-# ![BaseHarness](docs/header.svg)
-
-**Nerede kaldım, sırada ne var?**
+# ![BaseHarness — Nerede kaldım, sırada ne var?](docs/cover-tr.png)
 
 BaseHarness, kod yazan ajanların için bilgisayarında ortak bir çalışma alanı oluşturur. Paneli açtığında her projede son yapılan işi, sıradaki adımı ve yol haritasındaki ilerlemeyi görürsün. Ajan değiştirsen de kuralların, notların, kaynakların ve becerilerin bir arada kalır.
 
-[English](README.md) · [Hızlı başlangıç](#hızlı-başlangıç) · [13 saniyelik tur](#panel-turu) · [Ajan bağlama](Agents/README.md) · [Yol haritası](ROADMAP.md)
+[English](README.md) · [Hızlı başlangıç](#hızlı-başlangıç) · [13 saniyelik tur](#panel-turu) · [Ajan bağlama](Agents/README.md) · [Yol haritası](ROADMAP.md) · [Maskot](#maskotu-değiştir)
 
 [![BaseHarness panelinde Bahçe günlüğü, Patika haritası ve Tarif kutusu projelerinin ilerlemesi ve sıradaki işleri](docs/overview-tr.png)](docs/overview-tr.png)
 
@@ -24,6 +22,8 @@ Panel tarayıcının dilini kullanır. Sol alttan değiştirebilirsin.
 
 ## Panel turu
 
+Üç kurgusal projeyi incelemek için karşılama kartında veya **Ayarlar** bölümünde **Örnek verileri göster** seçeneğini kullan. Örnekler salt okunur. **Örnekten çık** ile kendi çalışma alanına dönersin.
+
 **Patika haritası** projesini bu sekmede sabitle. Kartlardan tabloya geçip projeleri karşılaştır, ardından çalışma günlüğünü aç. Rota testini yeniden bulmak için `/` tuşuna basıp `500` yaz.
 
 [![Proje sabitleme, tabloya geçiş, çalışma günlüğü ve aramayı gösteren 13 saniyelik tur](docs/tour-tr.gif)](docs/tour-tr.gif)
@@ -40,6 +40,25 @@ Panel tarayıcının dilini kullanır. Sol alttan değiştirebilirsin.
 Günlükte durum güncellemelerini, devirleri ve yerel oturum kayıtlarını birlikte görürsün. Otomatik kayıt bir değişiklik algılandığını gösterir. Test sonuçlarını ayrıca kontrol et. Dar ekranda sıradaki iş en üstte kalır.
 
 Görsellerdeki projeler kurgusal. Yeni kopya boş başlar. Arayüz saf HTML, CSS ve JavaScript ile çalışır. Sunucu yalnızca Python standart kütüphanesini kullanır.
+
+## Maskotu değiştir
+
+[Dashboard/mascot](Dashboard/mascot) klasörünü aç. Değiştirmek istediğin PNG’nin yerine kendi görselini aynı dosya adıyla kaydet ve sayfayı yenile. Her yerde tek bir maskot kullanmak istersen aynı görseli altı farklı adla kaydedebilirsin.
+
+En iyi sonuç için arka planı şeffaf, kare bir PNG kullan. Varsayılan görseller 320 × 320 piksel. Her dosya 2 MB’tan küçük olsun. Panel, görselin oranını korur.
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="Dashboard/mascot/wave.png" width="104" alt="Karşılama"><br><code>wave.png</code><br>Karşılama</td>
+    <td align="center" width="33%"><img src="Dashboard/mascot/work.png" width="104" alt="Devam eden iş"><br><code>work.png</code><br>Devam eden iş</td>
+    <td align="center" width="33%"><img src="Dashboard/mascot/read.png" width="104" alt="Kütüphane"><br><code>read.png</code><br>Kütüphane</td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="Dashboard/mascot/guard.png" width="104" alt="Ayarlar"><br><code>guard.png</code><br>Ayarlar</td>
+    <td align="center" width="33%"><img src="Dashboard/mascot/done.png" width="104" alt="Tamamlanan iş"><br><code>done.png</code><br>Tamamlanan iş</td>
+    <td align="center" width="33%"><img src="Dashboard/mascot/rest.png" width="104" alt="Boş liste"><br><code>rest.png</code><br>Boş liste</td>
+  </tr>
+</table>
 
 ## Nasıl çalışır?
 

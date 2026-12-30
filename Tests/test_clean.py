@@ -38,10 +38,33 @@ with desk.Local(h) as server:
         thread.start()
         try:
             with opener.open(req, timeout=5) as response:
+                if path.startswith('/mascot/'):
+                    assert response.headers.get_content_type() == 'image/png'
+                    return response.read()
+                if path == '/':
+                    assert "img-src 'self'" in response.headers['Content-Security-Policy']
                 return response.read().decode()
         finally:
             thread.join(5)
     assert server.key in fetch('/')
+    for name in ('work','wave','read','guard','done','rest'):
+        path = '/mascot/' + name + '.png'
+        image = fetch(path)
+        assert image == (root/'Dashboard'/path[1:]).read_bytes()
+        assert image.startswith(bytes.fromhex('89504e470d0a1a0a'))
+    # A local replacement is served on the very next request.
+    wave = root/'Dashboard/mascot/wave.png'
+    wave.write_bytes(image)
+    assert fetch('/mascot/wave.png') == image
+    wave.write_bytes(b'invalid')
+    (wave.parent/'private.png').write_bytes(image)
+    for name in ('private','wave'):
+        try:
+            fetch('/mascot/' + name + '.png')
+        except error.HTTPError as e:
+            assert e.code == 404
+        else:
+            raise AssertionError('Unexpected public asset')
     assert fetch('/desk.js') and fetch('/en.js') and fetch('/desk.css')
     try:
         fetch('/read',{},False)
@@ -104,6 +127,10 @@ class CleanStart(unittest.TestCase):
             (dest/path).parent.mkdir(parents=True)
             shutil.copyfile(ROOT/path,dest/path)
         (dest/'Dashboard').mkdir()
+        (dest/'Dashboard/mascot').mkdir()
+        for name in ('work','wave','read','guard','done','rest'):
+            image = Path('Dashboard/mascot')/(name+'.png')
+            shutil.copyfile(ROOT/image,dest/image)
         for name in ('desk.js','en.js','desk.html','desk.css'):
             shutil.copyfile(ROOT/'Dashboard'/name,dest/'Dashboard'/name)
         for folder in ('Instructions','Memory','Resources','Skills','Projects','Agents','Settings'):

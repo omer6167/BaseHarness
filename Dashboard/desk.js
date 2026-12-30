@@ -21,11 +21,40 @@ const fold=s=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu,'').r
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const date=s=>new Date(s).toLocaleString(locale,{dateStyle:'short',timeStyle:'short'});
 const btn=(t,act='',name='')=>`<button type="button" class="${name}" data-act="${esc(act)}">${esc(t)}</button>`;
-const card=(t,body)=>`<section class="card"><h2>${esc(t)}</h2>${body||'<p class="muted">'+L('Henüz kayıt yok.')+'</p>'}</section>`;
+const mascot=pose=>`<span class="mascot ${pose}" aria-hidden="true"></span>`;
+function card(t,body,pose=''){
+ const empty=!body&&pose;
+ const art=pose?mascot(pose):'';
+ return `<section class="card${empty?' empty-card':''}">${empty?art:''}<h2>${esc(t)}${empty?'':art}</h2>${body||'<p class="muted">'+L('Henüz kayıt yok.')+'</p>'}</section>`;
+}
 const row=(t,sub,action,badge='')=>`<button type="button" class="row" data-act="${esc(action)}"><div>${esc(t)}<small>${esc(sub)}</small></div>${badge?`<em>${esc(badge)}</em>`:''}<strong>›</strong></button>`;
 const rec=r=>row(r.baslik,r.kategori+' · '+(r.koken?L('Ajan tarafından kaydedildi'):areas[r.alan]),'record:'+db.rows.indexOf(r),r.pending?L('Bekliyor'):types[r.kaynakTuru]||kinds[r.tur]||'');
 const options=(obj,val)=>Object.entries(obj).map(([k,v])=>`<option value="${esc(k)}" ${val===k?'selected':''}>${esc(v)}</option>`).join('');
+// Sample records live only in this page. Never load or mutate the local workspace in this mode.
+const demo=window.location?.hash==='#demo';
+function sampleData(){
+ const now=Date.now(),hour=3600000;
+ const project=(name,done,total,last,next,agent,age)=>({
+  name:L(name),docs:{},note:{},warnings:[],brief:{done,total,now:[L(last)],next:L(next)},
+  sessions:[{time:new Date(now-age*hour).toISOString(),agent,done:L(last),next:L(next)}]
+ });
+ const record=(alan,baslik,kategori,not,age)=>({
+  alan,baslik:L(baslik),kategori:L(kategori),not:L(not),zaman:new Date(now-age*hour).toISOString(),
+  id:'demo-'+alan,etiketler:[],durum:'saved'
+ });
+ return {workspace:L('Örnek panel'),projects:[
+  project('Bahçe günlüğü',7,10,'Takvime aylık görünüm eklendi.','Artık yıllarda şubatı test et.','codex',1),
+  project('Patika haritası',19,24,'250 rota çevrimdışı denendi.','Haritayı 500 rotayla dene.','claude',4),
+  project('Tarif kutusu',4,9,'Tariflere malzeme listesi eklendi.','Alışveriş listesine porsiyon ekle.','codex',23)
+ ],rows:[
+  record('resources','Takvim testleri','Tarihler','Şubatın son gününü 2024, 2025 ve 2100 için kontrol et.',2),
+  record('memory','Harita önbelleği','Çevrimdışı kullanım','Son kullanılan rotayı cihazda saklayınca harita bağlantısız açıldı.',5),
+  record('instructions','Porsiyon hesabı','Tarifler','Miktarları bir, iki ve dört kişilik tariflerle doğrula.',24)
+ ],events:[],errors:[],agents:[],skills:[],skillNotes:{},plan:''};
+}
+const demoButton=()=>btn(L('Örnek verileri göster'),'demo','btn demo-start');
 async function api(route,data={}){
+ if(demo)throw Error(L('Örnek veriler salt okunur.'));
  let res;
  try{res=await fetch('/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-Harness':key},body:JSON.stringify(data)})}
  catch{throw Error(L('Yerel sunucuya erişilemiyor. Panel.cmd ile yeniden açın.'))}
@@ -36,7 +65,7 @@ async function api(route,data={}){
 }
 function error(e){$( $('dialog').open?'error':'alert').textContent=e.message}
 async function load(){
- db=await api('read');
+ db=demo?sampleData():await api('read');
  projectData();
  document.title=db.workspace+' · '+L('Çalışma alanım');
  active=db.rows.filter(r=>!r.pending&&r.durum!=='archived');
@@ -59,7 +88,7 @@ function go(k){
  if(k==='events'){stream='journal';agentFilter=''}
 
  if(k==='skills'){allSkills=false;skillFilter='all';skillGroup='';skillText=''}
- if(window.location)window.history.replaceState(null,'',k==='skills'?'#skills':'/');
+ if(!demo&&window.location)window.history.replaceState(null,'',k==='skills'?'#skills':'/');
  $('category').value='';$('query').value='';render();window.scrollTo(0,0)}
 
 function roadmap(text){
@@ -209,7 +238,7 @@ async function sourceText(i){
 function render(){
  const old=$('nav').scrollTop;
  nav();$('nav').scrollTop=old;
- $('add').hidden=['skills','agents','plan','settings'].includes(tab);
+ $('add').hidden=demo||['skills','agents','plan','settings'].includes(tab);
  $('heading').textContent=selected>=0?projects[selected].name:titles[tab];
  const cat=$('category').value,q=fold($('query').value.trim());
  $('query').parentElement.hidden=!(tab in areas||['pending','archive'].includes(tab)||tab==='home'&&(libraryOpen||q||cat));
@@ -218,6 +247,8 @@ function render(){
   html=overview();
  }else if(tab==='events'){
   html=journalPage();
+ }else if(demo&&['settings','agents','skills','plan'].includes(tab)){
+ html=card(titles[tab],'<p>'+L('Bu bölüm kendi çalışma alanında kullanılabilir.')+'</p>'+btn(L('Örnekten çık'),'demo','primary'));
  }else if(tab==='skills'){
  html=skillsScreen();
  }else if(tab==='projects'){
@@ -228,10 +259,14 @@ function render(){
  html=card(L('Ajan bağlantıları'),db.agents.map(a=>'<p><b>'+esc(a.name)+'</b> <span class="pill">'+esc(L(a.status))+'</span><small>'+esc(a.file)+'</small></p>').join('')||'<p>'+L('Agents/README.md dosyasındaki adımları izle. Karşılaştırma için yerel ajan taramasını aç.')+'</p>')+
  card(L('Başlangıç yönergesi'),'<p class="muted">'+L('Agents / Instructions.md · Kurulu istemcilerde yalnızca işaretli bölüm karşılaştırılır.')+'</p><pre>'+esc(db.agentText||'')+'</pre>'+btn(L('Çalışma talimatlarını aç'),'go:instructions'));
  }else if(tab==='settings'){
- html=card(L('Bu kişisel alan'),row(L('Yerel ajan taraması'),L('Codex ve Claude becerilerini tara, varsa başlangıç yönergelerini karşılaştır.'),'setting:localInventory',db.localInventory?L('Açık'):L('Kapalı'))+row(L('Kişisel öğrenme'),L('Ajanın genel yazılım tercihi ve deneyimi kaydetmesine izin ver.'),'setting:learning',db.learning?L('Açık'):L('Kapalı'))+row(L('Yerel etkinlik geçmişi'),L('İşlem türü, zaman, sayı ve kayıt kimlikleri. Kapatmak yeni kayıtları durdurur.'),'setting:activity',db.activity?L('Açık'):L('Kapalı'))+'<p>'+L('Müşteri bilgilerini, sırları veya konuşma dökümlerini eklemeyin. Bu ayarlar başka bir uygulamanın dosya erişimini engellemez.')+'</p>');
+ html=card(L('Bu kişisel alan'),row(L('Yerel ajan taraması'),L('Codex ve Claude becerilerini tara, varsa başlangıç yönergelerini karşılaştır.'),'setting:localInventory',db.localInventory?L('Açık'):L('Kapalı'))+row(L('Kişisel öğrenme'),L('Ajanın genel yazılım tercihi ve deneyimi kaydetmesine izin ver.'),'setting:learning',db.learning?L('Açık'):L('Kapalı'))+row(L('Yerel etkinlik geçmişi'),L('İşlem türü, zaman, sayı ve kayıt kimlikleri. Kapatmak yeni kayıtları durdurur.'),'setting:activity',db.activity?L('Açık'):L('Kapalı'))+'<p>'+L('Müşteri bilgilerini, sırları veya konuşma dökümlerini eklemeyin. Bu ayarlar başka bir uygulamanın dosya erişimini engellemez.')+'</p>','guard');
+ if(!demo)html+=card(L('Örnek panel'),demoButton());
  }else{
  const list=(tab==='pending'?db.rows.filter(r=>r.pending):tab==='archive'?db.rows.filter(r=>!r.pending&&r.durum==='archived'):active).filter(r=>(!(tab in areas)||r.alan===tab)&&(!cat||r.kategori===cat)&&q.split(/\s+/).every(w=>fold([r.baslik,r.not,r.kategori,r.url,r.referans,...r.etiketler].join(' ')).includes(w)));
- html=card((cat||titles[tab])+' · '+list.length,list.map(rec).join(''));
+ const pose=list.length
+  ? ({instructions:'work',pending:'wave'}[tab]||'read')
+  : (tab==='memory'||tab==='resources'?'read':'rest');
+ html=card((cat||titles[tab])+' · '+list.length,list.map(rec).join(''),pose);
  }
  $('page').innerHTML=html;
  if($('projectQuery'))$('projectQuery').oninput=e=>{projectQuery=e.target.value;$('projectList').innerHTML=projectList()};
@@ -251,10 +286,11 @@ function detail(i){
  const links=r.url?`<p><a href="${esc(r.url)}" rel="noopener noreferrer" target="_blank">${esc(r.url)}</a></p>`:'';
  dialog(r.baslik,`<small>${areas[r.alan]} · ${esc(r.kategori)} · ${date(r.zaman)}</small><p>${esc(r.not)}</p>${r.etiketler.map(t=>`<span class="pill">${esc(t)}</span>`).join('')}${links}`+
  [r.referans,r.gerekce&&L('Öğrenme gerekçesi')+' · '+r.gerekce,r.lisans&&L('Lisans')+' · '+L(r.lisans),r.degerlendirme,r.ortam].filter(Boolean).map(s=>`<p>${esc(s)}</p>`).join('')+`<p class="muted">${esc(r.id)}</p>`,
- r.pending?btn(L('Reddet'),'reject:'+i,'danger')+btn(L('Onayla'),'approve:'+i,'primary'):arch?btn(L('Kalıcı sil'),'delete:'+i,'danger')+btn(L('Geri al'),'restore:'+i,'primary'):btn(L('Arşivle'),'archive:'+i)+btn(L('Düzenle'),'edit:'+i,'primary'));
+ demo?'':r.pending?btn(L('Reddet'),'reject:'+i,'danger')+btn(L('Onayla'),'approve:'+i,'primary'):arch?btn(L('Kalıcı sil'),'delete:'+i,'danger')+btn(L('Geri al'),'restore:'+i,'primary'):btn(L('Arşivle'),'archive:'+i)+btn(L('Düzenle'),'edit:'+i,'primary'));
 }
 let editing=null;
 function editor(i=null){
+ if(demo)return;
  editing=i;
  const r=db.rows[i]||{},domain=r.alan||(tab in areas?tab:'resources');
  const field=(label,name,v='',max=120)=>`<label>${label}<input name="${name}" maxlength="${max}" value="${esc(v)}"></label>`;
@@ -286,6 +322,10 @@ $('form').onsubmit=async e=>{
 };
 async function act(cmd){
  const [op,...rest]=cmd.split(':'),id=rest.join(':'),i=Number(id);
+ if(op==='demo'){
+  window.history.replaceState(null,'',demo?'/':'#demo');
+  window.location.reload();return;
+ }
  if(op==='menu'){focusBack=true;document.body.classList.add('open');$('wrap').inert=true;$('closeNav').focus();return}
  if(op==='hide'){hideMenu();return}
  if(op==='fold'||op==='dock'){menuAction(op,id);return}
@@ -299,7 +339,7 @@ async function act(cmd){
   hideMenu();
   if(selected<0)previous=tab;
   tab='projects';selected=i;folded.delete('project');
-  window.history.replaceState(null,'','/');
+  if(!demo)window.history.replaceState(null,'','/');
   render();window.scrollTo(0,0);return;
  }
  if(op==='back'){selected=-1;tab=previous;render();window.scrollTo(0,0);return}
@@ -365,11 +405,13 @@ const switches=(act,values,current)=>`<div class="seg">${Object.entries(values).
 const noNext=()=>L('Sıradaki iş belirtilmedi.');
 const binding=()=>`<div class="search"><input id="folder" aria-label="${L('Proje klasörü')}" placeholder="${L('Başka bir yerdeyse klasör yolunu yapıştır')}">${btn(L('Bak'),'link:folder')}</div>`;
 const linkProjects=()=>{
+ if(demo)return '';
  const list=found===null?btn(L('Projelerimi bul'),'find','primary'):found.map((c,i)=>row(c.name,c.docs.join(', ')||L('Henüz durum belgesi yok'),'link:'+i,L('Bağla'))).join('')||'<p class="muted">'+L('Yakındaki klasörlerde yeni bir Git projesi bulunamadı.')+'</p>';
  return `<div id="connectBox">${card(L('Yeni proje bağla'),'<p class="muted">'+L('Bağlı projelerinin yanındaki klasörlere bakar. Bağlamadan önce ne ekleneceğini gösterir.')+'</p>'+list+binding())}</div>`;
 };
 // Project names never enter HTML unescaped. The pin is scoped to this browser tab.
 function pinPreference(value){
+ if(demo)return;
  const key='desk.pin:'+db.workspace;
  try{
   if(value===null)sessionStorage.removeItem(key);
@@ -453,7 +495,7 @@ function journalPage(){
 }
 function overview(){
  const order=[...new Set([pin,...recent])].filter(i=>i>=0);
- const main=order.length?projectCard(projects[order[0]],true):`<section class="project hero emptyHero">${silk}<div class="pname">${logo()}<h2>${esc(db.workspace)}</h2></div><div class="next"><b>${L('Projeler')}</b><h3>${L('Henüz bağlı proje yok')}</h3></div><div class="actions">${btn(L('Proje bağla'),'go:projects','btn primary')}</div></section>`;
+ const main=order.length?projectCard(projects[order[0]],true):`<section class="project hero emptyHero">${silk}${mascot('wave')}<div class="pname">${logo()}<h2>${esc(db.workspace)}</h2></div><div class="next"><b>${L('Projeler')}</b><h3>${L('Henüz bağlı proje yok')}</h3></div><div class="actions">${btn(L('Proje bağla'),'go:projects','btn primary')}${demoButton()}</div></section>`;
  const more=order.length>1?`<div class="spread section"><h2>${L('Diğer projeler')}</h2>${actionLink('go:projects',L('Tüm projeler')+' · '+order.length)}</div><div class="two">${order.slice(1,3).map(i=>projectCard(projects[i])).join('')}</div>`:'';
  const groups=new Map();
  for(const r of active)groups.set(r.kategori,(groups.get(r.kategori)||0)+1);
@@ -534,14 +576,14 @@ const silk=(()=>{
  </svg></div>`
 })()
 function ring(p,large=false){
- if(!p.total)return `<div class="knot none" title="${L('Yol haritası yok')}">${logo()}</div>`
+ if(!p.total)return `<div class="knot none" title="${L('Yol haritası yok')}">${large?mascot('work'):logo()}</div>`
  const frac=p.done/p.total,percent=new Intl.NumberFormat(en?'en':'tr',{style:'percent'}).format(frac)
  const steps=`${p.done} / ${p.total} ${L('adım')}`,label=L('Yol haritası')+' · '+steps+' · '+percent
  const a=2*Math.PI*frac,x=(60+50*Math.sin(a)).toFixed(2),y=(60-50*Math.cos(a)).toFixed(2)
  const ticks=large?`<defs><linearGradient id="lit" x1="0" y1="0" x2=".9" y2=".8"><stop stop-color="#98ffeb"/><stop offset=".5" stop-color="#79e5ff"/><stop offset="1" stop-color="#b1acff"/></linearGradient></defs><circle cx="60" cy="60" r="57" stroke="#dae5ff" stroke-width="2.6" opacity=".6" pathLength="240" stroke-dasharray=".42 1.58"/><circle cx="60" cy="60" r="57" stroke="#ffffff" stroke-width="4" pathLength="240" stroke-dasharray=".55 19.45"/>`:''
  return `<div class="knot" role="img" aria-label="${label}" title="${label}"><svg viewBox="0 0 120 120" aria-hidden="true" fill="none" stroke-width="${large?4.5:8}">${ticks}<circle cx="60" cy="60" r="50" stroke="${large?'#ffffff27':'var(--track,#e5e3fc)'}"/>
  ${frac?`<circle class="arc" cx="60" cy="60" r="50" pathLength="100" stroke="${large?'url(#lit)':'var(--tone,#6057ec)'}" stroke-linecap="round" stroke-dasharray="${frac*100} 100" transform="rotate(-90 60 60)"/>${large?`<circle cx="${x}" cy="${y}" r="5" fill="#8effef" opacity=".22"/><circle cx="${x}" cy="${y}" r="2.8" fill="#fff" stroke="#9cfdf3" stroke-width="1"/>`:''}`:''}</svg>
- <strong>${percent}</strong><small>${steps}</small></div>`
+ <strong>${percent}</strong><small>${steps}</small>${large?mascot(frac===1&&!p.warnings.length?'done':'work'):''}</div>`
 }
 
 
@@ -642,6 +684,12 @@ function universalSearch(){
  field.oninput();field.focus();
 }
 function setupDashboard(){
+ if(demo){
+  document.body.classList.add('demo');
+  $('refresh').hidden=true;
+  $('alert').insertAdjacentHTML('beforebegin',`<div class="demo-strip"><strong>${L('Örnek veriler · Salt okunur')}</strong>${btn(L('Örnekten çık'),'demo','btn')}</div>`);
+ }
+ window.addEventListener('hashchange',()=>{if((window.location.hash==='#demo')!==demo)window.location.reload()});
  $('findAll').insertAdjacentHTML('afterbegin',I('search'));
  $('add').insertAdjacentHTML('afterbegin',I('plus'));
  document.addEventListener('keydown',e=>{

@@ -228,20 +228,25 @@ def projects(h,route,data):
         db.close()
 
 
+MASCOT_PATHS = frozenset(f"/mascot/{name}.png" for name in ("work", "wave", "read", "guard", "done", "rest"))
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):
         pass
 
     def send(self,status,body="",mime="application/json"):
-        body=body.encode("utf-8")
+        if isinstance(body,str):
+            body=body.encode("utf-8")
+            mime+="; charset=utf-8"
         self.send_response(status)
-        self.send_header("Content-Type",mime+"; charset=utf-8")
+        self.send_header("Content-Type",mime)
         self.send_header("Content-Length",str(len(body)))
         self.send_header("Cache-Control","no-store")
         self.send_header("X-Frame-Options","DENY")
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("Referrer-Policy","no-referrer")
-        self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
+        self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
         self.end_headers()
         self.wfile.write(body)
 
@@ -251,6 +256,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.valid() and not (self.path=="/" and self.headers.get("Host")==self.server.host and self.headers.get("Sec-Fetch-Mode")=="navigate"):
             return self.send(403)
+        if self.path in MASCOT_PATHS:
+            h=self.server.h
+            try:
+                path=h.local_path(h.DASHBOARD,self.path[1:])
+                if path.is_file() and path.stat().st_size<=2_000_000:
+                    body=path.read_bytes()
+                    if body.startswith(b"\x89PNG\r\n\x1a\n"):
+                        return self.send(200,body,"image/png")
+            except (OSError,ValueError):
+                pass
+            return self.send(404)
         assets={"/":("desk.html","text/html"),"/desk.js":("desk.js","text/javascript"),"/en.js":("en.js","text/javascript"),"/desk.css":("desk.css","text/css")}
         if self.path not in assets:
             return self.send(404)

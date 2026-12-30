@@ -9,6 +9,13 @@
 !/Core/skills/harness-security/agents/
 !/Core/skills/harness-security/references/
 !/Dashboard/
+!/Dashboard/mascot/
+!/Dashboard/mascot/work.png
+!/Dashboard/mascot/wave.png
+!/Dashboard/mascot/read.png
+!/Dashboard/mascot/guard.png
+!/Dashboard/mascot/done.png
+!/Dashboard/mascot/rest.png
 !/docs/
 !/Examples/
 !/Instructions/
@@ -46,6 +53,8 @@
 !/Dashboard/en.js
 !/Dashboard/panel.html
 !/docs/header.svg
+!/docs/cover-en.png
+!/docs/cover-tr.png
 !/docs/journal-en.png
 !/docs/journal-tr.png
 !/docs/overview-en.png
