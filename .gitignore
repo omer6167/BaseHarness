@@ -9,6 +9,7 @@
 !/Core/skills/harness-security/agents/
 !/Core/skills/harness-security/references/
 !/Dashboard/
+!/docs/
 !/Examples/
 !/Instructions/
 !/Memory/
@@ -36,6 +37,7 @@
 !/Core/skills/harness-security/agents/openai.yaml
 !/Core/skills/harness-security/references/ornek.json
 !/Core/skills/harness-security/references/rapor.schema.json
+!/Core/test_desk.py
 !/Core/tracking.py
 !/Core/workflow.py
 !/Dashboard/desk.css
@@ -43,6 +45,15 @@
 !/Dashboard/desk.js
 !/Dashboard/en.js
 !/Dashboard/panel.html
+!/docs/header.svg
+!/docs/journal-en.png
+!/docs/journal-tr.png
+!/docs/overview-en.png
+!/docs/overview-tr.png
+!/docs/phone-en.png
+!/docs/phone-tr.png
+!/docs/tour-en.gif
+!/docs/tour-tr.gif
 !/Examples/README.md
 !/Instructions/README.md
 !/LICENSE.md

@@ -43,6 +43,24 @@ def language(h):
         return ""
 
 
+def session_summaries(h, db, row):
+    """Use only display fields, never raw hook payloads or session identifiers."""
+    result = []
+    for note in h.automation.notes(db, row, 8):
+        if not isinstance(note, dict) or not isinstance(note.get("zaman"), str):
+            continue
+        item = {"time": note["zaman"]}
+        if note.get("tur") == "ozet" and all(isinstance(note.get(k), str) for k in ("done", "next")):
+            item.update(done=note.get("done", ""), next=note.get("next", ""))
+        elif note.get("tur") == "otomatik" and isinstance(note.get("degisen"), list):
+            item.update(agent=note.get("arac") if note.get("arac") in ("codex","claude") else None,
+                        changes=[s for s in note["degisen"] if isinstance(s, str)])
+        else:
+            continue
+        result.append(item)
+    return result
+
+
 def snapshot(h):
     root,uid=scope(h)
     meta=json.loads(h.read(p.metadata(h,root)))
@@ -63,9 +81,7 @@ def snapshot(h):
                 path=h.local_path(Path.home().resolve(),relative)
                 if path.is_file():
                     body=h.read(path)
-                    begin,end="<!-- Harness begin -->","<!-- Harness end -->"
-                    i,j=body.find(begin),body.find(end)
-                    status="Eşleşiyor" if 0<=i<j and body[i:j+len(end)]==text else "Farklı"
+                    status="Eşleşiyor" if text and text in body else "Farklı"
             except (OSError,ValueError):
                 status="Okunamadı"
             view["agents"].append({"name":client,"status":status,"file":"~/"+relative})
@@ -106,17 +122,25 @@ def snapshot(h):
                 cards,_=h.run(db,NS(command="status",project=None))
             for card in cards:
                 # The workspace tracks itself too. It has its own roadmap page.
-                if Path(h.select(db,card["proje"])["root"])==h.WORKSPACE:
+                row=h.select(db,card["proje"])
+                if Path(row["root"])==h.WORKSPACE:
                     continue
                 recent=card.get("yerelOturum")
                 try:
-                    brief=project_view.card(h,h.select(db,card["proje"]))
+                    brief=project_view.card(h,row)
                 except (ValueError,OSError,RecursionError):
                     brief={"now":[],"done":0,"total":0,"updated":None}
+                sessions=[]
+                if recent:
+                    try:
+                        sessions=session_summaries(h,db,row)
+                    except (ValueError,sqlite3.Error,RecursionError):
+                        view["errors"].append("Oturum geçmişi okunamadı.")
                 view["projects"].append({"name":card["proje"],"warnings":card["uyarilar"],
+                    "sessions":sessions,
                     "head":(card.get("head") or "")[:10],"docs":card.get("belgeler",{}),
                     "latest":h.automation.describe(recent) if recent else "","brief":brief,
-                    "note":{key:card.get("sonDevir",{}).get(key,"") for key in ("done","next","verified")}})
+                    "note":{key:card.get("sonDevir",{}).get(key,"") for key in ("done","next","verified","zaman")}})
         finally:
             db.close()
     except (ValueError,OSError,sqlite3.Error):

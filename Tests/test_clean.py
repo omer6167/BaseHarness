@@ -63,6 +63,23 @@ with desk.Local(h) as server:
     assert len(json.loads(fetch('/read',{}))['rows']) == 1
 """
 
+NEXT = """
+import sys, json
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd() / 'Core'))
+import harness as h, context_view as c, desk
+for text, expected in (
+    ('# Status\\n\\n## Last\\n- Done\\n\\n## Next\\n1. Leap years\\n2. Reminders\\n', 'Leap years'),
+    ('## Next steps\\n- [x] Old\\n- [ ] **New** one\\n## Later\\n- Other\\n', 'New one'),
+    ('## Sıradaki iş\\n\\nTek cümle.\\n', 'Tek cümle.'),
+    ('## Context\\n- Not a step\\n', None),
+    ('## Next\\n- [x] All done\\n', None),
+):
+    assert c.status_next(h, text) == expected, (text, c.status_next(h, text))
+card = desk.snapshot(h)['projects'][0]['brief']
+assert card['next'] == 'Leap years' and card['now'] == ['Month view works'], card
+"""
+
 class CleanStart(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -113,6 +130,19 @@ class CleanStart(unittest.TestCase):
         self.init(dest)
         self.invoke(dest,'-c',PROBE)
         self.assertFalse(self.alt.exists())
+
+    def test_next_step(self):
+        dest = self.copy('Next')
+        self.init(dest)
+        app = self.base/'garden'
+        app.mkdir()
+        subprocess.run(['git','init','-q',str(app)],check=True)
+        (app/'STATUS.md').write_text('# Status\n\n## Last\n- Month view works\n\n## Next\n1. Leap years\n',encoding='utf-8')
+        self.invoke(dest,'Core/harness.py','import',str(app),'--name','Garden')
+        self.invoke(dest,'-c',NEXT)
+        text = subprocess.run([sys.executable,'-I','-B','-X','utf8','Core/harness.py','resume','Garden','--brief'],
+                              cwd=dest,env=self.env,check=True,capture_output=True,timeout=30).stdout.decode('utf-8')
+        self.assertIn('(STATUS.md) · Leap years',text)
 
 if __name__ == '__main__':
     unittest.main()

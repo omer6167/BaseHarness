@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 from types import SimpleNamespace as NS
 
+import context_view
 import maintenance as m
 import skill_inventory
 
@@ -14,16 +15,18 @@ TASK = re.compile(r"^\s*[-*] \[([ xX])\] ", re.M)
 
 def card(h, row):
     """Short view of the mapped status and plan. Full text is read only on request."""
-    out = {"now": [], "done": 0, "total": 0, "updated": None}
+    out = {"now": [], "next": None, "done": 0, "total": 0, "updated": None}
     root, obj = h.checked(row)
     docs = obj["documents"]
     status = h.local_path(root, docs["durum"]) if "durum" in docs else None
     if status and status.is_file():
         text = h.read(status)
         out["updated"] = status.stat().st_mtime * 1000
+        out["next"] = context_view.status_next(h, text)
         sections = re.split(r"^## ", text, flags=re.M)
         lines = [x for part in sections[1:] or sections for x in part.splitlines() if re.match(r"[-*] ", x)]
-        out["now"] = [x[2:].strip()[:400] for x in lines[:3]]
+        lines = [x[2:].strip()[:400] for x in lines]
+        out["now"] = [x for x in lines if context_view.step(x) != out["next"]][:3]
     plan = h.local_path(root, docs["plan"]) if "plan" in docs else None
     if plan and plan.is_file():
         marks = TASK.findall(h.read(plan))

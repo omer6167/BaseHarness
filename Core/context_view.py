@@ -1,7 +1,12 @@
 """Bounded text views for agents. The complete resume contract remains available."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import re
+
+NEXT = re.compile(r"^ {0,3}#{1,6}[ \t]+(next(?: steps?| tasks?| up| session)?:?|(?:.*[ \t])?sıradaki\b.*?)[ \t]*#*[ \t]*$",
+                  re.I | re.M)
+NAMED = re.compile(r"\W*(?:(?:sıradaki|sonraki) iş|next step)\b[^:]*:[\s*_]*(.+)", re.I)
+ITEM = re.compile(r"\s*(?:[-*+]|\d+[.)])\s+(?:\[([ xX])\]\s+)?(.+)")
 
 
 def options(q, keys):
@@ -26,6 +31,36 @@ def timestamp(record):
         return ts.astimezone(timezone.utc) if ts.tzinfo else datetime.min.replace(tzinfo=timezone.utc)
     except (ValueError, AttributeError, KeyError, OverflowError):
         return datetime.min.replace(tzinfo=timezone.utc)
+
+
+def next_section(h, text):
+    """The part of a status document under a heading such as Next or Sıradaki iş."""
+    for match in NEXT.finditer(text):
+        try:
+            return section(h, text, match[1])
+        except ValueError:
+            continue
+    return ""
+
+
+def step(line):
+    """Plain text of a status line, without its Sıradaki iş label."""
+    named = NAMED.match(line)
+    return clip((named[1] if named else line).replace("**", ""), 250)
+
+
+def status_next(h, text):
+    """The current step: a line labelled Sıradaki iş, else the first open list item or the first line."""
+    lines = [x for x in next_section(h, text).splitlines()[1:] if x.strip() and not x.lstrip().startswith("#")]
+    items = [ITEM.match(x) for x in lines]
+    named = next(filter(NAMED.match, lines), None)
+    if named:
+        found = named
+    elif lines and not items[0]:
+        found = lines[0]
+    else:
+        found = next((m[2] for m in items if m and (m[1] or " ") == " "), None)
+    return step(found) if found else None
 
 
 def brief(h, db, row, root, obj, head, state):
@@ -67,8 +102,19 @@ def brief(h, db, row, root, obj, head, state):
     else:
         info["eksikHedefVeyaKanit"] = sum(bool(i["eksik"]) for i in items)
     durum = obj["documents"].get("durum")
-    if not durum or not h.local_path(root, durum).is_file():
+    path = h.local_path(root, durum) if durum else None
+    if not path or not path.is_file():
         flags.append("Durum belgesi eksik")
+    else:
+        written = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
+        # The summary normally follows the document by a few minutes in the same session.
+        if chosen and timestamp(chosen) > written + timedelta(hours=1):
+            flags.append("Durum belgesi son özetten eski. Güncelle")
+        elif following := status_next(h, h.read(path)):
+            info["sirada"] = following
+            info["siradaKaynagi"] = durum
+            if chosen and written > timestamp(chosen) + timedelta(hours=1):
+                flags.append("Son iş özeti durum belgesinden eski")
     if flags:
         info["notlar"] = flags
     return info
@@ -151,7 +197,8 @@ def plain(data):
         for k,label in (("sonIs","Son iş"),("sirada","Sırada"),("kanit","Kanıt"),
                         ("eksikHedefVeyaKanit","Eksik hedef/kanıt")):
             if k in data:
-                lines.append(f"{label} · {data[k]}")
+                source = f" ({data['siradaKaynagi']})" if k == "sirada" and "siradaKaynagi" in data else ""
+                lines.append(f"{label}{source} · {data[k]}")
     if data.get("guvenlik"):
         lines.append(data["guvenlik"])
     if data.get("notlar"):

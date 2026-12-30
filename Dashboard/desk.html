@@ -11,19 +11,23 @@
 <script defer src="/desk.js"></script>
 </head>
 <body>
-<aside>
-<div class="brand"><b></b><span id="workspace">Harness</span></div>
-<nav id="nav" data-l="aria-label" aria-label="Ana menü"></nav>
-<div class="foot"><span class="light"></span> <span data-l="text">Bu bilgisayar</span><br><button id="stop" data-l="text">Oturumu kapat</button> <button id="lang" data-act="language" data-l="text title" title="Switch to English">English</button></div>
-</aside>
-<main>
-<header><div><small id="date"></small><h1 id="heading" data-l="text">Genel bakış</h1></div><div class="actions">
-<button id="refresh" data-l="title" title="Güncel verileri oku">↻ &nbsp;<span data-l="text">Yenile</span></button>
-<button class="primary" id="add">＋ <span data-l="text">Kayıt ekle</span></button></div></header>
+<div id="mobile"></div>
+<button id="shade" data-act="hide" tabindex="-1" aria-hidden="true"></button>
+<aside id="nav"></aside>
+<div id="navtip" hidden></div>
+<main><div id="wrap">
+<header class="spread">
+ <div class="heading"><h1 id="heading" data-l="text">Genel bakış</h1><small id="date"></small></div>
+ <div class="line">
+  <button class="cmd" id="findAll" data-act="search" data-l="aria-label" aria-label="Her yerde ara"><span data-l="text">Her yerde ara</span><kbd>/</kbd></button>
+  <button class="square" id="refresh" data-l="title aria-label" title="Güncel verileri oku" aria-label="Yenile">↻</button>
+  <button class="btn primary" id="add" data-l="aria-label" aria-label="Kayıt ekle"><span data-l="text">Kayıt ekle</span></button>
+ </div>
+</header>
 <div id="alert" role="status"></div>
 <div class="search"><input type="search" id="query" data-l="placeholder aria-label" placeholder="Başlık, etiket veya içerik ara…" aria-label="Kütüphanede ara"><select id="category" data-l="aria-label" aria-label="Kategori"></select></div>
 <div id="page" data-l="text">Yerel veriler okunuyor…</div>
-</main>
-<dialog id="dialog"><form id="form"><div class="split"><h2 id="title"></h2><button type="button" id="close" data-l="aria-label" aria-label="Kapat">✕</button></div>
+</div></main>
+<dialog id="dialog" aria-labelledby="title"><form id="form"><div class="split dh"><h2 id="title"></h2><button type="button" id="close" class="square" data-l="aria-label" aria-label="Kapat">✕</button></div>
 <div id="body"></div><p id="error" role="alert"></p><div id="buttons" class="actions"></div></form></dialog>
 </body></html>
