@@ -1,0 +1,4 @@
+interface:
+  display_name: "Harness Güvenlik"
+  short_description: "Kanıtları değerlendir ve açık işleri kaydet"
+  default_prompt: "$harness-security ile güvenlik kayıtlarının kapsamını ve eksik kanıtları değerlendir."

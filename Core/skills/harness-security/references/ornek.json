@@ -1,0 +1,35 @@
+{
+  "bicim": "0.1",
+  "kayit": "ornek-03",
+  "tarih": "2026-12-28",
+  "proje": "Kurgusal kafe uygulaması",
+  "surum": "demo-12",
+  "ortam": "Yerel emülatör kayıtları",
+  "arac": "Örnek karşılaştırıcı",
+  "model": null,
+  "gorus": "karsilastirma",
+  "oncekiKayitlar": ["ornek-01", "ornek-02"],
+  "kapsam": "İki kurgusal raporun karşılaştırması. Yeni test çalıştırılmadı.",
+  "gozlemler": [
+    {
+      "konu": "kasa-goruntuleme",
+      "ifade": "İlk raporda kasiyerin kendi şubesinin kasa özetini görebildiği kayıtlı.",
+      "durum": "dogrulandi",
+      "kanit": ["ornek-01, kasa-01, yerel test kaydında beklenen özet gösterilmiş."]
+    },
+    {
+      "konu": "fiyat-degisikligi",
+      "ifade": "Aynı rol için iki raporda farklı fiyat değiştirme yetkisi belirtiliyor.",
+      "durum": "celiski",
+      "kanit": [
+        "ornek-01, arayüz kaydı, moderatörün fiyat alanı kilitli.",
+        "ornek-02, sunucu testi özeti, moderatör rolüyle değişiklik kabul edilmiş."
+      ],
+      "engel": "İkinci raporda test hesabının ek rolleri görünmüyor.",
+      "eksikKanit": "Aynı sürümde yalnız moderatör rolüne ait sunucu karar kaydı.",
+      "devirSorusu": "demo-12 sürümünde yalnız moderatör rolü bulunan hesabın fiyat değişikliği konusunda sunucu hangi kararı veriyor?"
+    }
+  ],
+  "sinirlar": ["Canlı ortam ve ajanların ağ erişimi incelenmedi."],
+  "serbestNot": "Arayüz davranışı ve sunucu kararı ayrı gözlemlerdir. İki kayıt da kendi bağlamında doğru olabilir."
+}

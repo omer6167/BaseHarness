@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Güvenlik incelemesi ve devir v0.1",
+  "type": "object",
+  "required": ["bicim", "kayit", "tarih", "proje", "surum", "ortam", "arac", "gorus", "kapsam", "gozlemler", "sinirlar"],
+  "properties": {
+    "bicim": {"const": "0.1"},
+    "kayit": {"$ref": "#/$defs/metin"},
+    "proje": {"$ref": "#/$defs/metin"},
+    "surum": {"$ref": "#/$defs/metin"},
+    "ortam": {"$ref": "#/$defs/metin"},
+    "arac": {"$ref": "#/$defs/metin"},
+    "model": {"type": ["string", "null"]},
+    "tarih": {"type": "string", "format": "date"},
+    "gorus": {"enum": ["ilk", "bagimsiz", "devam", "karsilastirma"]},
+    "oncekiKayitlar": {"type": "array", "items": {"$ref": "#/$defs/metin"}, "uniqueItems": true},
+    "kapsam": {"$ref": "#/$defs/metin"},
+    "gozlemler": {"type": "array", "items": {"$ref": "#/$defs/gozlem"}},
+    "sinirlar": {"type": "array", "items": {"$ref": "#/$defs/metin"}},
+    "serbestNot": {"type": "string"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"gorus": {"const": "karsilastirma"}}},
+      "then": {"required": ["oncekiKayitlar"], "properties": {"oncekiKayitlar": {"minItems": 2}}}
+    }
+  ],
+  "$defs": {
+    "metin": {"type": "string", "pattern": "\\S"},
+    "gozlem": {
+      "type": "object",
+      "required": ["konu", "ifade", "durum"],
+      "properties": {
+        "konu": {"$ref": "#/$defs/metin"},
+        "soruDayanagi": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "ifade": {"$ref": "#/$defs/metin"},
+        "durum": {"enum": ["dogrulandi", "varsayim", "celiski", "belirsiz", "incelenmedi"]},
+        "kanit": {"type": "array", "items": {"$ref": "#/$defs/metin"}},
+        "engel": {"$ref": "#/$defs/metin"},
+        "devirSorusu": {"$ref": "#/$defs/metin"},
+        "eksikKanit": {"$ref": "#/$defs/metin"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"durum": {"const": "dogrulandi"}}},
+          "then": {"required": ["kanit"], "properties": {"kanit": {"minItems": 1}}}
+        },
+        {
+          "if": {"properties": {"durum": {"const": "celiski"}}},
+          "then": {"required": ["kanit", "eksikKanit"], "properties": {"kanit": {"minItems": 2, "uniqueItems": true}}}
+        },
+        {
+          "if": {"required": ["engel"]},
+          "then": {"required": ["devirSorusu", "eksikKanit"]}
+        }
+      ]
+    }
+  }
+}

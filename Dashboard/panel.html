@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>Harness · Projeler</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f4f1;color:#132e34;font:16px/1.55 'Segoe UI',sans-serif}
+nav{background:#103137;color:white}nav>div,main{max-width:1190px;margin:auto;padding:22px 5%}
+nav>div,header,.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+strong{display:flex;align-items:center;gap:12px;font-size:19px;letter-spacing:-.5px}
+i{display:inline-block;width:23px;height:22px;border-inline:6px solid #a6efc3;transform:skew(-14deg);background:linear-gradient(transparent 37%,#a6efc3 37% 63%,transparent 63%)}
+nav small{color:#c5dad9}small{display:block;color:#50676c;font-size:14px}
+.top{margin:30px 0 26px}h1,h2{letter-spacing:-.04em;line-height:1.15;margin:0}
+h1{font-size:clamp(34px,5vw,46px)}h2{font-size:29px;margin:22px 0 6px}
+.top p{margin:0;color:#456169;font-size:15px}
+section{display:grid;gap:22px;grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr))}
+article{background:white;border:1px solid #d7e2dc;border-radius:17px;padding:26px 28px;overflow-wrap:anywhere;display:flex;flex-direction:column}
+header span{font-size:13px;font-weight:650;padding:4px 12px;border-radius:20px}
+header span:before{content:'●';margin-right:7px;font-size:10px}
+.ok{background:#e3f7ed;color:#12674f}.warn,.issue{color:#8c4806;background:#fff3de}.issue{padding:10px;border-radius:6px}
+code{font:13px Consolas,monospace;color:#455e63;background:#f1f5f4;border-radius:5px;padding:4px 7px}
+dl{flex:1;margin:4px 0 24px}dt{font-weight:700;color:#4d696c;font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-top:20px}
+dd{margin:4px 0 0}dt:nth-of-type(2),dt:nth-of-type(2)+dd{color:#086551}
+details{border-top:1px solid #e1e9e6;padding:12px 0}details:last-child{padding-bottom:0}
+summary{font-size:15px;cursor:pointer;color:#244c51;font-weight:600}
+summary:hover{color:#037458}li{list-style:none;margin:9px 0}ul{padding:0;font-size:14px}li code{display:inline-block}
+footer{margin:25px 0 40px;color:#51696c;font-size:14px}footer code{background:#e3eae6}
+.filters{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:24px}
+main>input{position:absolute;width:1px;height:1px;opacity:0}
+.filters label,.tags span{border-radius:20px;padding:6px 13px;font-size:14px;font-weight:600}
+.filters label{color:#24514c;border:1px solid #c9d9d3;cursor:pointer;background:#fff}
+.filters label:hover{border-color:#0b6c56}
+#all:checked~.filters [for=all],#decision:checked~.filters [for=decision],
+#missing:checked~.filters [for=missing],#conflict:checked~.filters [for=conflict],
+#verified:checked~.filters [for=verified],#device:checked~.filters [for=device],
+#live:checked~.filters [for=live]{background:#10594e;border-color:#10594e;color:white}
+main>input:focus-visible~.filters{outline:2px solid #128f80;outline-offset:5px}
+#decision:checked~section article:not(.decision),#missing:checked~section article:not(.missing),
+#conflict:checked~section article:not(.conflict),#verified:checked~section article:not(.verified),
+#device:checked~section article:not(.last-cihaz),#live:checked~section article:not(.last-canli){display:none}
+.empty{display:none;padding:36px;background:white;text-align:center;border-radius:15px}
+#decision:checked~section:not(:has(.decision)) .empty,#missing:checked~section:not(:has(.missing)) .empty,
+#conflict:checked~section:not(:has(.conflict)) .empty,#verified:checked~section:not(:has(.verified)) .empty,
+#device:checked~section:not(:has(.last-cihaz)) .empty,#live:checked~section:not(:has(.last-canli)) .empty{display:block}
+.tags,.req ul{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 6px}
+.tags span,.req li{font-size:12px;background:#fff0d6;color:#854204;padding:4px 9px;border-radius:6px;margin:0}
+.last{font-size:13px;margin:3px 0 16px}.targets{border-bottom:1px solid #e1e9e6}
+.req{margin:12px 0 0;background:#f5f8f7;padding:13px;border-radius:9px;font-size:14px}
+.req li.passed{background:#ceefdf;color:#175b48}.req small{font-size:13px}
+@media(max-width:550px){article{padding:18px}.filters label{font-size:13px}nav>div,main{padding:15px}}
+</style>
+<nav><div><strong><i></i>Harness Core · @VERSION@</strong><small>Yerel görünüm · @STAMP@</small></div></nav>
+<main>
+<div class="top"><h1>Projelerim</h1><p>@COUNT@ proje &nbsp; / &nbsp; @WARN@ projede kayıt uyarısı</p></div>
+<input type="radio" id="all" name="filter" checked><input type="radio" id="decision" name="filter">
+<input type="radio" id="missing" name="filter"><input type="radio" id="conflict" name="filter">
+<input type="radio" id="verified" name="filter"><input type="radio" id="device" name="filter">
+<input type="radio" id="live" name="filter">
+<div class="filters"><label for="all">Tümü</label><label for="decision">Karar bekleyen</label>
+<label for="missing">Eksik kanıt</label><label for="conflict">Çelişki</label>
+<label for="verified">Güncel doğrulama var</label><label for="device">Son doğrulama cihazda</label>
+<label for="live">Son doğrulama canlıda</label></div>
+<section>@CARDS@<p class="empty">Bu filtreye uyan proje yok.</p></section>
+<footer>Bağlantı durumu proje belgeleriyle ilgilidir. Güvenlik onayı vermez.<br>
+Bu sayfa oluşturulduğu anı gösterir. Yenilemek için <code>harness dashboard --open</code> çalıştırın.</footer>
+</main>
+</html>

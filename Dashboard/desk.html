@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="key" content="@KEY@">
+<meta name="lang" content="@LANG@">
+<title>Harness · Çalışma alanım</title>
+<link rel="stylesheet" href="/desk.css">
+<script defer src="/en.js"></script>
+<script defer src="/desk.js"></script>
+</head>
+<body>
+<aside>
+<div class="brand"><b></b><span id="workspace">Harness</span></div>
+<nav id="nav" data-l="aria-label" aria-label="Ana menü"></nav>
+<div class="foot"><span class="light"></span> <span data-l="text">Bu bilgisayar</span><br><button id="stop" data-l="text">Oturumu kapat</button> <button id="lang" data-act="language" data-l="text title" title="Switch to English">English</button></div>
+</aside>
+<main>
+<header><div><small id="date"></small><h1 id="heading" data-l="text">Genel bakış</h1></div><div class="actions">
+<button id="refresh" data-l="title" title="Güncel verileri oku">↻ &nbsp;<span data-l="text">Yenile</span></button>
+<button class="primary" id="add">＋ <span data-l="text">Kayıt ekle</span></button></div></header>
+<div id="alert" role="status"></div>
+<div class="search"><input type="search" id="query" data-l="placeholder aria-label" placeholder="Başlık, etiket veya içerik ara…" aria-label="Kütüphanede ara"><select id="category" data-l="aria-label" aria-label="Kategori"></select></div>
+<div id="page" data-l="text">Yerel veriler okunuyor…</div>
+</main>
+<dialog id="dialog"><form id="form"><div class="split"><h2 id="title"></h2><button type="button" id="close" data-l="aria-label" aria-label="Kapat">✕</button></div>
+<div id="body"></div><p id="error" role="alert"></p><div id="buttons" class="actions"></div></form></dialog>
+</body></html>

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Harness Proje"
+  short_description: "Kaldığımız yeri ve sıradaki işi bul"
+  default_prompt: "$harness-project ile bu projenin son durumunu özetle."
