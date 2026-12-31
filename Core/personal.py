@@ -41,7 +41,8 @@ def options(q, cmd):
         if name == "search":
             p.add_argument("query")
         p.add_argument("--category")
-        p.add_argument("--limit", type=int, default=10)
+        # A rule that is left out silently is a rule the agent breaks. List them all by default.
+        p.add_argument("--limit", type=int, default=None if (cmd, name) == ("instructions", "list") else 10)
         p.add_argument("--offset", type=int, default=0)
         if name != "pending":
             p.add_argument("--state", choices=STATES if cmd=="resources" else ("saved","archived"))
@@ -81,7 +82,7 @@ def metadata(h,root):
 
 
 def location(h):
-    raw = h.WORKSPACE
+    raw = Path(os.environ.get("HARNESS_WORKSPACE_DIR") or h.WORKSPACE).expanduser()
     # An 8.3 spelling of a Windows user directory may expand during resolve().
     # Check redirection before canonicalizing legitimate aliases.
     h.require(raw.is_absolute() and ".." not in raw.parts and raw.parent != raw,
@@ -250,16 +251,22 @@ def load(h, file, domain):
     return data
 
 
-def records(h, directory, domain):
+def records(h, directory, domain, skipped=None):
+    """One unreadable file must not hide the others. Callers that list records report it."""
     for file in directory.glob("*.json"):
-        yield load(h,h.local_path(directory,file.name),domain)
+        try:
+            yield load(h,h.local_path(directory,file.name),domain)
+        except (ValueError,OSError,RecursionError) as error:
+            if skipped is not None:
+                skipped.append({"dosya":FOLDERS[domain]+"/"+file.name,
+                                "neden":str(error) if type(error) is ValueError else "Dosya bozuk veya okunamıyor."})
 
 
 def listing(h, args, directory):
-    h.require(1<=args.limit<=50 and args.offset>=0, "Sınır 1–50 arasında, başlangıç sıfır veya üstü olmalı.")
+    h.require((args.limit is None or 1<=args.limit<=50) and args.offset>=0, "Sınır 1–50 arasında, başlangıç sıfır veya üstü olmalı.")
     terms = fold(clean(h,args.query)).split() if args.action=="search" else []
-    matches = []
-    for row in records(h,directory,args.command):
+    matches, skipped = [], []
+    for row in records(h,directory,args.command,skipped):
         state = getattr(args,"state",None)
         if state and row["durum"]!=state:
             continue
@@ -271,8 +278,11 @@ def listing(h, args, directory):
         if all(term in text for term in terms):
             matches.append(row)
     matches.sort(key=lambda r:r["zaman"],reverse=True)
-    return {"islem":args.action, "toplam":len(matches),
-            "kayitlar":matches[args.offset:args.offset+args.limit]}
+    end = None if args.limit is None else args.offset+args.limit
+    result = {"islem":args.action, "toplam":len(matches), "kayitlar":matches[args.offset:end]}
+    if skipped:
+        result["okunamayan"] = skipped
+    return result
 
 
 def unique(h, folder, data):
@@ -419,6 +429,10 @@ def show(data):
         print("Kayıt",data["toplam"],"· Bekleyen",data["bekleyen"])
     elif "toplam" in data:
         print("Eşleşme",data["toplam"])
+        if len(data["kayitlar"])<data["toplam"]:
+            print("! Gösterilen",len(data["kayitlar"]),"· Tümü için --limit veya --offset kullanın.")
+    for item in data.get("okunamayan",[]):
+        print("! Okunamayan kayıt atlandı ·",item["dosya"],"·",item["neden"])
     for row in data.get("kayitlar",[data["kayit"]] if "kayit" in data else []):
         state = "Öneri" if data["islem"] in ("pending","propose") else STATES[row["durum"]]
         print(row["id"], "·", row["kategori"], "·", row["baslik"], "·", state)

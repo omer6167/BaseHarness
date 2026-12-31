@@ -39,6 +39,9 @@ def require(condition, message):
 
 
 def home():
+    # Named for development and tests, so that a copy never inherits another workspace by accident.
+    if os.getenv("HARNESS_DEVICE_DIR"):
+        return Path(os.environ["HARNESS_DEVICE_DIR"]).expanduser().resolve()
     return local_path(WORKSPACE, "Projects/.local")
 
 
@@ -433,6 +436,9 @@ def overview(db, row, full=False):
         result["yerelRaporlar"] = reports(db, row, head)
         result["takip"] = tracking.summary(sys.modules[__name__], db, row, root, obj, head)
         result["yerelOturum"] = automation.recent(db, row, head)
+        if automation.settings(db, row) and not automation.status(sys.modules[__name__], db, row, root)["etkin"]:
+            result["uyarilar"].append("Oturum bağlantısı çalışmıyor. harness automation komutunu önce "
+                                      "--disable --confirm, sonra --enable --confirm ile çalıştırın.")
         log = history(root)
         result["devirSayisi"] = len(log)
         if log:

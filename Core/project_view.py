@@ -98,13 +98,10 @@ def link(h, db, data):
     with db:
         result, _ = h.run(db, args)
     warning = ""
-    if hooks:
-        warning = "Proje bağlandı. Mevcut ajan ayarları korunduğu için oturum bağlantısı kurulmadı: " + ", ".join(hooks)
-    else:
-        try:
-            with db:
-                h.run(db, NS(command="automation", project=result["proje"], enable=True, disable=False,
-                             reminder=None, neutral=False, confirm=True))
-        except (ValueError, OSError) as error:
-            warning = "Proje bağlandı, oturum bağlantısı kurulamadı. " + (str(error) if isinstance(error, ValueError) else "")
+    try:
+        with db:
+            h.run(db, NS(command="automation", project=result["proje"], enable=True, disable=False,
+                         reminder=None, neutral=False, confirm=True))
+    except (ValueError, OSError) as error:
+        warning = "Proje bağlandı, oturum bağlantısı kurulamadı. " + (str(error) if isinstance(error, ValueError) else "")
     return {"name": result["proje"], "uyari": warning.strip()}

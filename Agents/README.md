@@ -34,6 +34,8 @@ The `&` is for PowerShell. Remove it if your agent uses another shell. To read o
 | OpenCode | `~/.config/opencode/AGENTS.md` | No |
 | Others | The instruction file your agent reads, often `AGENTS.md` in the project | No |
 
+Linking from the dashboard adds the hooks. After `harness import` on the command line, run `harness automation --enable --confirm` in the project. Your existing agent settings are kept, and the hooks are added next to them. A settings file that is shared through Git is not changed.
+
 Without hooks, the agent still reads your rules and the next step through the commands above. It does not get automatic session notes or reminders. OpenCode support follows its documentation and has not been tested yet.
 
 ## Check

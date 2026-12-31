@@ -268,6 +268,20 @@ def record(h, db, row, head, items, args):
     return event
 
 
+def attention(state):
+    """What the user must know now. Session summaries leave the rest to track, decision and evidence."""
+    security = state.get("guvenlikKarari") or {}
+    out = []
+    # A new commit makes every earlier security decision outdated. That alone is not news.
+    if state["acikKarar"] or (security.get("kararBekliyor") and not security["yenilemeNedeni"]):
+        out.append("Karar bekliyor")
+    if any(i["celiski"] for i in state["gereksinimler"]):
+        out.append("Çelişki var")
+    if security.get("teknik") == "Başarısız" and not security["tamamlandi"]:
+        out.append("Güvenlik testi başarısız, harness decision ile bak")
+    return out
+
+
 def summary(h, db, row, root, obj, head):
     return evaluate(h, db, row, root, obj, head)[0]
 
@@ -357,7 +371,7 @@ def evaluate(h, db, row, root, obj, head):
                                     h.read(h.local_path(root, path))))
     assessment = h.security_decisions.assess(h, root, obj, head, items, events, criteria)
     security = assessment[0]
-    result = {"gereksinimler": list(items.values()), "bekleyenKarar": decisions, "sonDogrulama": last,
+    result = {"gereksinimler": list(items.values()), "bekleyenKarar": decisions, "acikKarar": decisions, "sonDogrulama": last,
             "eksikKanit": not items or any(x["eksik"] for x in items.values()),
             "raporVar": bool(db.execute("SELECT 1 FROM reports WHERE project=?", (row["id"],)).fetchone())}
     if criteria or assessment[3]:

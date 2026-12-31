@@ -132,8 +132,8 @@ async function preview(path){
  linking=await api('link',{path});
  const docs=Object.entries(linking.docs).map(([k,v])=>`<p class="task ok"><i>✓</i><span>${esc(docNames[k])} · ${esc(v)}</span></p>`).join('')||'<p>'+L('Tanınan belge yok. Proje yine de bağlanabilir.')+'</p>';
  dialog(L('{name} bağlansın mı?',{name:linking.name}),`<p class="location">${esc(linking.path)}</p>${linking.fixed?'':`<label>${L('Projenin adı')}<input id="linkname" maxlength="100" value="${esc(linking.name)}"></label>`}
- <h3>${L('Bulunan belgeler')}</h3>${docs}<h3>${L('Eklenecekler')}</h3><p>${linking.fixed?L('Proje tanımı zaten var.'):L('.harness klasörü.')} ${linking.hooks.length?L('Mevcut ajan ayarların korunur, oturum bağlantısı kurulmaz.'):L('Claude ve Codex için yerel oturum bağlantısı.')}</p>
- <p class="muted">${L('Mevcut dosyaların değişmez. Commit veya push yapılmaz.')}</p>`,btn(L('Vazgeç'),'close')+btn(L('Bağla'),'connect','primary'));
+ <h3>${L('Bulunan belgeler')}</h3>${docs}<h3>${L('Eklenecekler')}</h3><p>${linking.fixed?L('Proje tanımı zaten var.'):L('.harness klasörü.')} ${L('Claude ve Codex için yerel oturum bağlantısı.')} ${linking.hooks.length?L('Mevcut ajan ayarların korunur, bağlantı yanlarına eklenir.'):''}</p>
+ <p class="muted">${linking.hooks.length?L('Belgelerin değişmez. Commit veya push yapılmaz.'):L('Mevcut dosyaların değişmez. Commit veya push yapılmaz.')}</p>`,btn(L('Vazgeç'),'close')+btn(L('Bağla'),'connect','primary'));
 }
 
 

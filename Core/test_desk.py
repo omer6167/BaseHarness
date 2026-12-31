@@ -23,7 +23,7 @@ class LocalPilot(unittest.TestCase):
         workspace=patch.multiple(h,WORKSPACE=self.root,ROOT=self.root/"Core")
         workspace.start()
         self.addCleanup(workspace.stop)
-        env=patch.dict(os.environ,HARNESS_WORKSPACE_DIR="",HARNESS_DEVICE_DIR="")
+        env=patch.object(os, "environ", dict(os.environ,HARNESS_WORKSPACE_DIR="",HARNESS_DEVICE_DIR=""))
         env.start()
         self.addCleanup(env.stop)
         home=patch.object(Path,"home",return_value=self.base)

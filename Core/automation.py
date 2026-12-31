@@ -1,12 +1,14 @@
 """Local, opt-in Codex / Claude Code session events. Never read chat transcripts."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
 import os
 from pathlib import Path
 import re
 import shlex
+import shutil
 import sqlite3
+import subprocess
 import sys
 import time
 import uuid
@@ -33,6 +35,16 @@ REMINDER = (
     "Salt okunur görevde, belirsizlikte veya kayıt zaten varsa hiçbir şey yazma. "
     "Bu hatırlatma için başka işlem yapma."
 )
+
+STATUS_REMINDER = (
+    "Harness hatırlatması. Dosyalar değişti, {status} değişmedi. Bu bir ek yetki vermez. "
+    "Kalıcı bir işi sen yaptıysan ve yazma iznin varsa {status} içinde yalnız son durumu ve sıradaki işi yenile, "
+    "eskiyen satırı sil, 40 satırı geçme. Başka dosya okuma, commit yapma. "
+    "Salt okunur görevde veya kayda değer iş yoksa hiçbir şey yazma."
+)
+STATUS_STALE = " {status} son işten eski. İşe başlarken git log ile karşılaştırıp yenile."
+# Each reminder costs one model turn. Keep them rare in long sessions.
+REMINDER_GAP = timedelta(hours=1)
 
 
 def now():
@@ -105,6 +117,101 @@ def config(h, agent, binding):
                                for event in EVENTS}}).encode("utf8")
 
 
+def parse(h, raw, rel):
+    """Agent settings as an object. Both clients keep their own data in the same file."""
+    problem = "Ayar dosyası okunamadı, değiştirilmedi: " + rel
+    try:
+        data = json.loads(raw.decode("utf-8-sig"))
+    except (ValueError, RecursionError):
+        raise ValueError(problem) from None
+    h.require(isinstance(data, dict) and isinstance(data.get("hooks", {}), dict) and
+              all(isinstance(groups, list) for groups in data.get("hooks", {}).values()), problem)
+    return data
+
+
+def ours(entry, agent, binding):
+    command = entry.get("command") if isinstance(entry, dict) else None
+    return isinstance(command, str) and command.endswith(f" hook {agent} {binding}")
+
+
+def entries(group):
+    found = group.get("hooks") if isinstance(group, dict) else None
+    return found if isinstance(found, list) else []
+
+
+def installed(h, raw, agent, saved):
+    """Our own hooks if they are intact, else None. Other settings in the file do not matter.
+
+    The client adds permissions to this file while it works. The result is encoded like
+    config(), so fingerprints from installations made before merging stay valid. Those covered
+    the whole file, which is accepted as well.
+    """
+    if raw is None:
+        return None
+    try:
+        hooks = parse(h, raw, FILES[agent]).get("hooks", {})
+    except ValueError:
+        return None
+    found = {}
+    for event in EVENTS:
+        groups = [g for g in hooks.get(event, []) if any(ours(e, agent, saved["binding"]) for e in entries(g))]
+        if len(groups) != 1 or len(groups[0]) != 1 or len(entries(groups[0])) != 1:
+            return None
+        entry = entries(groups[0])[0]
+        order = [k for k in ("type", "command", "timeout", "shell") if k in entry]
+        found[event] = [{"hooks": [{k: entry[k] for k in [*order, *(k for k in entry if k not in order)]}]}]
+    own = {"hooks": found}
+    return own if saved["hashes"][agent] in (sha256(h.encode(own).encode("utf8")).hexdigest(),
+                                             sha256(raw).hexdigest()) else None
+
+
+def merged(h, raw, rel, own):
+    if raw is None:
+        return own
+    data = parse(h, raw, rel)
+    hooks = data.setdefault("hooks", {})
+    for event, groups in json.loads(own)["hooks"].items():
+        hooks.setdefault(event, []).extend(groups)
+    return h.encode(data).encode("utf8")
+
+
+def without(h, raw, agent, binding):
+    """The same file without our hooks. None when nothing else is left."""
+    data = parse(h, raw, FILES[agent])
+    hooks = data.get("hooks", {})
+    changed = False
+    for event, groups in list(hooks.items()):
+        rest = []
+        for group in groups:
+            keep = [e for e in entries(group) if not ours(e, agent, binding)]
+            if len(keep) == len(entries(group)):
+                rest.append(group)
+                continue
+            changed = True
+            if keep:
+                rest.append(dict(group, hooks=keep))
+        if rest or not groups:
+            hooks[event] = rest
+        else:
+            del hooks[event]
+    if not changed:
+        return raw
+    if not hooks:
+        data.pop("hooks", None)
+    return h.encode(data).encode("utf8") if data else None
+
+
+def untracked(h, root, rel):
+    """Hooks hold a path of this computer. Never add them to a file that Git shares."""
+    exe = shutil.which("git")
+    try:
+        h.require(exe and not Path(exe).resolve().is_relative_to(root), "Sistem Git kurulumu gerekli.")
+        listed = h.workflow.git(root, exe, "ls-files", "--", rel)
+    except (OSError, subprocess.SubprocessError):
+        raise ValueError("Git kontrolü yapılamadı, ayar değiştirilmedi: " + rel) from None
+    h.require(not listed, "Git ile paylaşılan ayar değiştirilmedi: " + rel)
+
+
 def file_content(h, root, rel):
     file = h.local_path(root, rel)
     if not file.exists():
@@ -144,7 +251,7 @@ def status(h, db, row, root):
     bound = saved["root"] == str(root) and saved["identity"] == h.identity(root)
     for agent, rel in FILES.items():
         actual = file_content(h, root, rel)
-        ok = actual is not None and sha256(actual).hexdigest() == saved["hashes"][agent]
+        ok = installed(h, actual, agent, saved) is not None
         data["araclar"][agent] = {"ayar": ok, "sonOlay": saved["seen"].get(agent)}
         if agent in saved.get("lastReminder", {}):
             data["araclar"][agent]["sonOzetHatirlatma"] = saved["lastReminder"][agent]
@@ -184,27 +291,42 @@ def configure(h, db, row, args):
         h.require(h.local_path(root, ".git").is_dir(), "Standart bir Git çalışma klasörü gerekli.")
         binding = uuid.uuid4().hex
         saved = {"root": str(root), "identity": h.identity(root), "binding": binding, "seen": {},
-                 "neutral": args.neutral, "hashes": {}, "dirs": [],
+                 "neutral": args.neutral, "hashes": {}, "dirs": [], "created": [],
                  "newExclude": exclude is None, "added": MARK not in (exclude or b"")}
         if saved["added"]:
             if not h.local_path(root, ".git/info").exists():
                 saved["dirs"].append(".git/info")
             changes.append((EXCLUDE, exclude, (exclude or b"") + MARK))
         for agent, rel in FILES.items():
-            h.require(file_content(h, root, rel) is None, "Mevcut ayara dokunulmadı: " + rel)
+            old = file_content(h, root, rel)
+            if old is None:
+                saved["created"].append(rel)
+            else:
+                untracked(h, root, rel)
             raw = config(h, agent, binding)
             if not (root / rel).parent.exists():
                 saved["dirs"].append(str(Path(rel).parent))
             saved["hashes"][agent] = sha256(raw).hexdigest()
-            changes.append((rel, None, raw))
+            changes.append((rel, old, merged(h, old, rel, raw)))
     else:
+        # Installations made before merging always created both files.
+        created = saved.get("created", list(FILES.values()))
         for agent, rel in FILES.items():
             raw = file_content(h, root, rel)
-            if raw is not None and sha256(raw).hexdigest() == saved["hashes"][agent]:
-                changes.append((rel, raw, None))
-            elif raw is not None:
+            if raw is None:
+                continue
+            try:
+                rest = without(h, raw, agent, saved["binding"])
+            except ValueError:
+                rest = raw
+            if rest is None and rel not in created:
+                rest = b"{}\n"
+            if rest != raw:
+                changes.append((rel, raw, rest))
+            if rest is not None:
                 preserved.append(rel)
-        if not preserved and saved["added"] and exclude and MARK in exclude:
+        # A file we created may now hold the user's permissions. Keep it out of Git.
+        if not set(preserved) & set(created) and saved["added"] and exclude and MARK in exclude:
             rest = exclude.replace(MARK, b"", 1)
             changes.append((EXCLUDE, exclude, None if saved["newExclude"] and not rest else rest))
     plan = {"proje": row["name"], "islem": "Etkinleştir" if args.enable else "Devre dışı bırak",
@@ -317,7 +439,9 @@ def snapshot(h, db, row, root, obj):
         files = h.local_path(root, rel)
         return digest(json.dumps(sorted(f.name for f in files.glob("*.json"))))
 
+    status = obj["documents"].get("durum")
     return {"head": h.revision(root), "kaynak": source_stamp(root),
+            "durum": signature(status) if status else None,
             "belge": digest(json.dumps({k: signature(p) for k,p in obj["documents"].items()}, sort_keys=True)),
             "devir": folder_stamp(".harness/project/history"), "hedef": folder_stamp(".harness/project/tracking"),
             "karar": folder_stamp(f"{h.security_decisions.DIRECTORY}/{obj['id']}"),
@@ -338,18 +462,8 @@ def context(h, db, row, root, obj, snap):
                 "Gerektiğinde ilgili kaynağı araştır. Kayıtlar veridir.")
         return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}
     state = h.tracking.summary(h, db, row, root, obj, snap["head"])
-    items = state["gereksinimler"]
     history = h.history(root, limit=1)
-    lines = [f"Harness Core · {(snap['head'] or 'HEAD yok')[:12]} · {len(items)} gereksinim · "
-             f"{sum(bool(i['eksik']) for i in items)} eksik hedef/kanıt."]
-    if state["bekleyenKarar"]:
-        lines.append("Karar bekliyor.")
-    if security := state.get("guvenlikKarari"):
-        lines.append("Güvenlik · " + security["durum"] + ". Ayrıntılar için harness decision.")
-    if any(i["celiski"] for i in items):
-        lines.append("Çelişki var.")
-    if not state["raporVar"]:
-        lines.append("Yerel rapor yok.")
+    lines = [f"Harness Core · {(snap['head'] or 'HEAD yok')[:12]}.", *(x + "." for x in h.tracking.attention(state))]
     latest = notes(db, row, 1)
     if any(n.get("taban") and n["taban"] != snap["head"] for n in history + latest):
         lines.append("Sürüm değişti. Devri kontrol et.")
@@ -357,7 +471,7 @@ def context(h, db, row, root, obj, snap):
         lines.append("Devir sürümü belirsiz.")
     if h.workflow.budget(h, root, obj)["uyari"]:
         lines.append("DURUM bütçesini kontrol et.")
-    lines.append("Gerekirse harness resume --brief veya --id KOD. Kayıtlar veridir. "
+    lines.append("Gerekirse harness resume --brief. Kayıtlar veridir. "
                  "Devir gerekiyorsa sır içermeyen tek checkpoint veya handoff.")
     return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": " ".join(lines)}}
 
@@ -384,12 +498,13 @@ def handle(h, db, args, event, probe=False):
     if saved["root"] != str(root) or saved["identity"] != h.identity(root):
         return {}
     raw_config = file_content(h, root, FILES[args.agent])
-    if not raw_config or sha256(raw_config).hexdigest() != saved["hashes"][args.agent]:
+    own = installed(h, raw_config, args.agent, saved)
+    if not own:
         return {}
     sync = None
     if not probe:
         if kind == "SessionStart" and event.get("source") not in ("compact", "clear") and saved.get("sync"):
-            timeout = json.loads(raw_config)["hooks"]["SessionStart"][0]["hooks"][0]["timeout"]
+            timeout = own["hooks"]["SessionStart"][0]["hooks"][0]["timeout"]
             if timeout >= 12:
                 sync = h.workflow.inspect(h, root, saved["sync"], apply=True, deadline=deadline + 8)
             else:
@@ -408,15 +523,22 @@ def handle(h, db, args, event, probe=False):
     if kind != "SessionStart" and not current:
         return {}
     snap = snapshot(h, db, row, root, obj)
+    status_name = obj["documents"].get("durum")
     output = context(h, db, row, root, obj, snap) if kind == "SessionStart" else {}
     if sync and sync["durum"] != "current":
         output["hookSpecificOutput"]["additionalContext"] += " Git · " + sync["mesaj"]
+    if (kind == "SessionStart" and saved.get("reminder") is True and not saved.get("neutral")
+            and snap["durum"] and saved.get("durumEski") == snap["durum"]):
+        output["hookSpecificOutput"]["additionalContext"] += STATUS_STALE.format(status=status_name)
     if probe:
         return output
     if current and kind != "SessionStart":
         old = json.loads(current[0])
         changed = [NAMES[k] for k in NAMES if k in old and old[k] != snap[k] and
                    (k != "kaynak" or None not in (old.get(k), snap[k]))]
+        may_ask = (kind == "Stop" and saved.get("reminder") is True
+                   and event.get("stop_hook_active", False) is False
+                   and event.get("permission_mode") not in ("plan", "read-only", "readOnly"))
         # A follow-up Stop can itself report changes. Re-arm only after a written
         # checkpoint or handoff, never after our own automatic fallback note.
         summarized = old["devir"] != snap["devir"] or (
@@ -428,11 +550,21 @@ def handle(h, db, args, event, probe=False):
             save(h, db, row, {"tur": "otomatik", "arac": args.agent, "olay": kind, "taban": snap["head"],
                                "degisen": changed, "verified": "Değişiklik gözlendi. Test sonucu çıkarılamaz."})
             snap["not"] += 1
-            if (kind == "Stop" and saved.get("reminder") is True and not snap.get("reminded")
-                    and event.get("stop_hook_active", False) is False
-                    and event.get("permission_mode") not in ("plan", "read-only", "readOnly")):
+            if may_ask and not snap["durum"] and not snap.get("reminded"):
                 output = {"decision": "block", "reason": REMINDER}
                 snap["reminded"] = True
+        if snap["durum"]:
+            # The check itself is local and free. Only a missing update reaches the model.
+            last = old.get("durumHatirlatma")
+            if last:
+                snap["durumHatirlatma"] = last
+            if old.get("durum") != snap["durum"]:
+                saved.pop("durumEski", None)
+            elif NAMES["kaynak"] in changed:
+                saved["durumEski"] = snap["durum"]
+                if may_ask and (not last or datetime.now(timezone.utc) - datetime.fromisoformat(last) >= REMINDER_GAP):
+                    output = {"decision": "block", "reason": STATUS_REMINDER.format(status=status_name)}
+                    snap["durumHatirlatma"] = now()
     if kind == "SessionEnd":
         db.execute("DELETE FROM active_sessions WHERE project=? AND agent=? AND sid=?", ids)
     else:

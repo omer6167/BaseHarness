@@ -74,7 +74,6 @@ def brief(h, db, row, root, obj, head, state):
     else:
         private = local
     chosen = max(shared + private, key=timestamp, default=None)
-    items = state["gereksinimler"]
     flags = []
     info = {"proje": clip(row["name"], 80), "head": head[:12] if head else None}
     if not head:
@@ -89,18 +88,7 @@ def brief(h, db, row, root, obj, head, state):
         flags.append("Özet yok")
     if local and local[0]["tur"] == "otomatik" and (not chosen or timestamp(local[0]) > timestamp(chosen)):
         flags.append("Sonradan değişiklik gözlendi")
-    if state["bekleyenKarar"]:
-        flags.append("Karar bekliyor")
-    if security := state.get("guvenlikKarari"):
-        info["guvenlik"] = h.security_decisions.line(security)
-    if not state["raporVar"]:
-        flags.append("Yerel rapor yok")
-    if any(i["celiski"] for i in items):
-        flags.append("Çelişki var")
-    if not items:
-        flags.append("Takip hedefi yok")
-    else:
-        info["eksikHedefVeyaKanit"] = sum(bool(i["eksik"]) for i in items)
+    flags.extend(h.tracking.attention(state))
     durum = obj["documents"].get("durum")
     path = h.local_path(root, durum) if durum else None
     if not path or not path.is_file():
@@ -194,8 +182,7 @@ def plain(data):
             lines.append(f"Rapor çelişkileri · {counts['cozulen']} çözüldü · {counts['acik']} açık")
     else:
         lines = [" · ".join(x for x in (data["proje"], data["head"], data.get("kaynak")) if x)]
-        for k,label in (("sonIs","Son iş"),("sirada","Sırada"),("kanit","Kanıt"),
-                        ("eksikHedefVeyaKanit","Eksik hedef/kanıt")):
+        for k,label in (("sonIs","Son iş"),("sirada","Sırada"),("kanit","Kanıt")):
             if k in data:
                 source = f" ({data['siradaKaynagi']})" if k == "sirada" and "siradaKaynagi" in data else ""
                 lines.append(f"{label}{source} · {data[k]}")

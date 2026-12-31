@@ -22,6 +22,7 @@ Leave the project where it is. In the dashboard, open **Projects** and paste the
 
 ~~~powershell
 .\harness.cmd import "..\Demo" --name Demo
+.\harness.cmd automation Demo --enable --confirm
 .\harness.cmd check Demo
 .\harness.cmd resume Demo --brief
 ~~~
@@ -30,7 +31,7 @@ If you move this workspace later, check the project and agent connections again.
 
 ## Connect an agent
 
-Setup does not change your Codex or Claude files. Follow [Agents](Agents/README.md) if you want an agent to read your shared rules in every project.
+Setup does not change the files of any agent. Follow [Agents](Agents/README.md) to paste one block into the instruction file of Claude Code, Codex, OpenCode or another agent. After that, it can read your shared rules in every project.
 
 ## Protect your records
 
@@ -42,3 +43,5 @@ Setup does not change your Codex or Claude files. Follow [Agents](Agents/README.
 ## Test
 
 `python -B -X utf8 -m unittest discover -s Tests` creates a temporary copy and checks a clean start, records and the dashboard. It does not write to your real agent folders.
+
+`python -B -X utf8 -m unittest discover -s Core` runs the full program tests in temporary folders. They take several minutes.

@@ -32,7 +32,7 @@ Sırları, kişisel verileri, makineye özgü tam yolları ve ham günlükleri r
 
 Önce kullanıcıya neyin doğrulandığını, karar üzerindeki etkisini ve en önemli belirsizliği anlat. İncelenmeyen alanları belirt. Geçen bir testin sonucunu başka sürüme, ortama veya tüm projeye genelleme.
 
-Devir veya kalıcı kayıt gerekiyorsa [rapor biçimini](references/rapor.schema.json) kullan. [Kurgusal örnek](references/ornek.json) ayrı kanıtların nasıl tutulduğunu gösterir. Her görüşü ayrı kaydet, geçmiş kaydı değiştirme. Aynı soruda aynı konu kimliğini koru. Ek bulgular için yeni kimlik açabilirsin. İnceleyici aracını ve biliniyorsa modeli ayrı belirt. Bilinmeyen bilgiyi uydurma.
+Devir veya kalıcı kayıt gerekiyorsa [rapor biçimini](references/report.schema.json) kullan. [Kurgusal örnek](references/example.json) ayrı kanıtların nasıl tutulduğunu gösterir. Her görüşü ayrı kaydet, geçmiş kaydı değiştirme. Aynı soruda aynı konu kimliğini koru. Ek bulgular için yeni kimlik açabilirsin. İnceleyici aracını ve biliniyorsa modeli ayrı belirt. Bilinmeyen bilgiyi uydurma.
 
 Bir kaydı yalnızca dayanağıyla birlikte doğrulanmış say. Çalıştırmadığın testi tarihsel kayıt diye tanımla. Düzeltmenin doğrulanması için ilgili sürümdeki aynı koşula ait yeni kanıt gerekir. Başarısız çalıştırma, incelemenin yapılmadığını gösterebilir. Doğrulanmış kusur anlamına gelmez.
 
